@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function esAdmin() { return request.auth != null && request.auth.uid == "3YkGcqHPUdMxk316LXK4tIgcjj62"; }
+  function organizador(id) {
+   return request.auth != null && request.auth.token.email_verified == true &&
+    exists(/databases/$(database)/documents/accesosAsistencia/$(id)) &&
+    get(/databases/$(database)/documents/accesosAsistencia/$(id)).data.email == request.auth.token.email;
+  }
+  function evento(id) { return get(/databases/$(database)/documents/invitaciones/$(id)).data; }
+  match /invitaciones/{id} {
+   allow get: if esAdmin() || resource.data.publicada == true;
+   allow list, create, update, delete: if esAdmin();
+   match /respuestas/{respuesta} {
+    allow read: if esAdmin() || organizador(id);
+    allow create: if evento(id).publicada == true &&
+     (evento(id).get('rsvpDeadlineMs',0) == 0 || request.time.toMillis() <= evento(id).rsvpDeadlineMs) &&
+     request.resource.data.keys().hasAll(['name','attending','count','createdAt']) &&
+     request.resource.data.keys().hasOnly(['name','attending','count','createdAt']) &&
+     request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+     request.resource.data.attending is bool && request.resource.data.count is int &&
+     ((request.resource.data.attending && request.resource.data.count >= 1 && request.resource.data.count <= evento(id).get('rsvpMax',4)) ||
+      (!request.resource.data.attending && request.resource.data.count == 0)) &&
+     request.resource.data.createdAt == request.time;
+    allow update, delete: if esAdmin();
+   }
+  }
+  match /{document=**} { allow read, write: if esAdmin(); }
+ }
+}
