@@ -13,13 +13,13 @@ service cloud.firestore {
    allow list, create, update, delete: if esAdmin();
    match /respuestas/{respuesta} {
     allow read: if esAdmin() || organizador(id);
-    allow create: if evento(id).publicada == true &&
+    allow create: if evento(id).publicada == true && evento(id).get('rsvpEnabled',false) == true &&
      (evento(id).get('rsvpDeadlineMs',0) == 0 || request.time.toMillis() <= evento(id).rsvpDeadlineMs) &&
-     request.resource.data.keys().hasAll(['name','attending','count','createdAt']) &&
-     request.resource.data.keys().hasOnly(['name','attending','count','createdAt']) &&
+     request.resource.data.keys().hasAll(['name','attending','count','adults','children','createdAt']) &&
+     request.resource.data.keys().hasOnly(['name','attending','count','adults','children','createdAt']) &&
      request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
-     request.resource.data.attending is bool && request.resource.data.count is int &&
-     ((request.resource.data.attending && request.resource.data.count >= 1 && request.resource.data.count <= evento(id).get('rsvpMax',4)) ||
+     request.resource.data.attending == true && request.resource.data.count is int && request.resource.data.adults is int && request.resource.data.children is int && request.resource.data.adults >= 0 && request.resource.data.children >= 0 && request.resource.data.count == request.resource.data.adults + request.resource.data.children &&
+     ((request.resource.data.attending && request.resource.data.count >= 1 && request.resource.data.count <= evento(id).get('rsvpMax',10)) ||
       (!request.resource.data.attending && request.resource.data.count == 0)) &&
      request.resource.data.createdAt == request.time;
     allow update, delete: if esAdmin();
