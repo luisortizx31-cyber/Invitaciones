@@ -11,9 +11,20 @@ service cloud.firestore {
   match /invitaciones/{id} {
    allow get: if esAdmin() || resource.data.publicada == true;
    allow list, create, update, delete: if esAdmin();
+   match /destinatarios/{token} {
+    allow get: if evento(id).publicada == true || organizador(id);
+    allow list: if organizador(id);
+    allow create: if organizador(id) && evento(id).publicada == true &&
+     request.resource.data.keys().hasOnly(['name','greeting','message']) &&
+     request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+     request.resource.data.greeting is string && request.resource.data.greeting.size() <= 150 &&
+     request.resource.data.message is string && request.resource.data.message.size() <= 500;
+    allow delete: if organizador(id) && !exists(/databases/$(database)/documents/invitaciones/$(id)/respuestas/$(token));
+   }
    match /respuestas/{respuesta} {
     allow read: if esAdmin() || organizador(id);
     allow create: if evento(id).publicada == true && evento(id).get('rsvpEnabled',false) == true &&
+     (!exists(/databases/$(database)/documents/invitaciones/$(id)/destinatarios/$(respuesta)) || request.resource.data.name == get(/databases/$(database)/documents/invitaciones/$(id)/destinatarios/$(respuesta)).data.name) &&
      (evento(id).get('rsvpDeadlineMs',0) == 0 || request.time.toMillis() <= evento(id).rsvpDeadlineMs) &&
      request.resource.data.keys().hasAll(['name','attending','count','adults','children','createdAt']) &&
      request.resource.data.keys().hasOnly(['name','attending','count','adults','children','createdAt']) &&
